@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billing Leak Audit</title>
+<meta name="claude:search" content="Landing page for an async billing audit that reconciles CRM closed-won deals against Stripe subscriptions and invoices, with no calls needed. Laid out like an auditor's working paper: a sample exceptions ledger, a price list from free to monthly monitoring, run-it-yourself commands, the eleven checks, a short request form, the author's note and answers. Revenue leakage audit, billing reconciliation service page.">
+<meta name="description" content="Every mismatch between what your CRM sold and what Stripe bills, ranked by monthly dollar impact. Async: a form, your exports, a written report. No calls.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Working Paper tokens — ~/Documents/AI/design-system/tokens.css */
+:root{--paper:#f6f3ec;--paper-2:#ebe6da;--ink:#1b1a17;--ink-2:#575349;--rule:#d6cfbf;--rule-strong:#8a8474;--pencil:#b0281a;--pencil-soft:#f4ddd3;--on-pencil:#fff;--link:#1d3c8c}
+@media(prefers-color-scheme:dark){:root{--paper:#151412;--paper-2:#1f1d1a;--ink:#ede8dd;--ink-2:#a9a396;--rule:#38352f;--rule-strong:#77715f;--pencil:#ff8466;--pencil-soft:#3b211a;--on-pencil:#151412;--link:#a3b8ff}}
+@supports (color:light-dark(#000,#fff)){:root{
+  --paper:light-dark(#f6f3ec,#151412);--paper-2:light-dark(#ebe6da,#1f1d1a);
+  --ink:light-dark(#1b1a17,#ede8dd);--ink-2:light-dark(#575349,#a9a396);
+  --rule:light-dark(#d6cfbf,#38352f);--rule-strong:light-dark(#8a8474,#77715f);
+  --pencil:light-dark(#b0281a,#ff8466);--pencil-soft:light-dark(#f4ddd3,#3b211a);
+  --on-pencil:light-dark(#ffffff,#151412);--link:light-dark(#1d3c8c,#a3b8ff)}}
+:root{color-scheme:light dark;
+  --font-serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:40px;--space-6:64px;--space-7:104px;
+  --measure:68ch;--radius-0:0px;--radius-1:2px;--radius-2:4px;
+  --wrap:1120px;--side:300px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:var(--space-4)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/29px var(--font-serif);font-optical-sizing:auto}
+a{color:var(--link);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+h1,h2,h3{font-weight:600;margin:0;color:var(--ink)}
+h1{font-size:clamp(36px,5.4vw,56px);line-height:1.07;max-width:16ch}
+h2{font-size:clamp(26px,3vw,28px);line-height:34px}
+h3{font-size:20px;line-height:28px}
+p{margin:0 0 var(--space-3);max-width:var(--measure)}
+.mono,code,pre,.label,.fig{font-family:var(--font-mono)}
+.label{font-size:13px;line-height:18px;color:var(--ink-2)}
+.fig{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-2)}
+.wrap{max-width:var(--wrap);margin:0 auto;padding-inline:max(5vw,16px)}
+/* sheet = main column + margin column */
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:var(--space-5)}
+@media(max-width:860px){.sheet{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}}
+.margin{font-size:15.5px;line-height:24px;color:var(--ink-2);border-left:1px solid var(--rule);padding-left:var(--space-3);align-self:start}
+.margin p{margin-bottom:var(--space-2)}
+.margin dt{font-family:var(--font-mono);font-size:13px;line-height:18px}
+.margin dd{margin:0 0 var(--space-3);color:var(--ink)}
+section{padding-block:var(--space-6)}
+section+section{border-top:1px solid var(--rule)}
+.sec-head{margin-bottom:var(--space-4)}
+.sec-head .label{display:block;margin-bottom:var(--space-2)}
+.sec-head p{color:var(--ink-2);margin:var(--space-2) 0 0}
+@media(max-width:600px){section{padding-block:var(--space-5)}}
+/* top bar */
+.top{border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-4);padding-block:var(--space-3)}
+.brand{font-weight:600;color:var(--ink);text-decoration:none;margin-right:auto}
+.brand b{color:var(--pencil);font-weight:600;margin-left:2px}
+.top nav{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);font-size:15.5px}
+.top nav a{display:inline-block;padding-block:10px}
+@media(max-width:700px){.top nav .opt{display:none}}
+/* buttons */
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--space-4);border:1px solid var(--pencil);border-radius:var(--radius-0);background:var(--pencil);color:var(--on-pencil);font:600 17px/1.2 var(--font-serif);text-decoration:none;cursor:pointer}
+.btn:hover{text-decoration:underline;text-underline-offset:3px}
+.btn.quiet{background:transparent;color:var(--ink);border-color:var(--rule-strong)}
+.brand,.act>a,.margin a,#out .act a{display:inline-block;padding-block:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip:focus{position:static;width:auto;height:auto;clip:auto;display:inline-block;padding:var(--space-2) var(--space-3)}
+::placeholder{color:var(--ink-2);opacity:1}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-4);margin-top:var(--space-4)}
+/* hero */
+.hero{padding-block:var(--space-6) var(--space-5)}
+.hero .label{display:block;margin-bottom:var(--space-3)}
+.hero h1{margin-bottom:var(--space-4)}
+.hero .lead{font-size:20px;line-height:31px}
+.mark{text-decoration:underline 2px var(--pencil);text-underline-offset:5px;text-decoration-skip-ink:none}
+/* ledger table */
+.ledger{width:100%;border-collapse:collapse;border:1px solid var(--rule-strong);font-size:16px;line-height:24px}
+.ledger caption{text-align:left;caption-side:bottom;padding-top:var(--space-2);font-size:15.5px;color:var(--ink-2)}
+.ledger th,.ledger td{padding:10px var(--space-3);border-top:1px solid var(--rule);text-align:left;vertical-align:top}
+.ledger thead th{background:var(--paper-2);border-top:0;font:400 13px/18px var(--font-mono);color:var(--ink-2)}
+.ledger .num{text-align:right;white-space:nowrap;font-family:var(--font-mono);font-weight:500;font-variant-numeric:tabular-nums;font-size:15px}
+.ledger .stroke{display:block;height:2px;background:var(--pencil);margin-top:6px}
+.ledger tr.top1{background:var(--pencil-soft)}
+.ledger tfoot td{border-top:1px solid var(--rule-strong);font-weight:600}
+.ledger tfoot .num{color:var(--pencil);font-size:17px}
+.x{color:var(--pencil);font-family:var(--font-mono);margin-right:6px}
+/* price list */
+.prices td.step h3{margin-bottom:2px}
+.prices td.step p{font-size:15.5px;line-height:24px;color:var(--ink-2);margin:0}
+.prices ul{margin:0;padding-left:1.1em;font-size:16px}
+.prices li{margin-bottom:2px}
+.prices .price{font:500 22px/28px var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prices .price small{display:block;font-size:13px;line-height:18px;color:var(--ink-2);font-weight:400}
+.prices td.go{min-width:9em}
+.prices td.go a{display:inline-block;padding-block:10px}
+@media(max-width:760px){
+  .prices,.prices tbody,.prices tr,.prices td{display:block;width:100%}
+  .prices thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .prices tr{border-top:1px solid var(--rule-strong);padding-block:var(--space-2)}
+  .prices tr:first-child{border-top:0}
+  .prices td{border-top:0;padding-block:6px}
+  .prices td[data-label]::before{content:attr(data-label);display:block;font:400 13px/18px var(--font-mono);color:var(--ink-2)}
+  .prices td.go{white-space:normal}
+}
+/* code */
+pre{margin:0;padding:var(--space-3);background:var(--paper-2);border:1px solid var(--rule);border-radius:var(--radius-0);font-size:14px;line-height:22px;overflow-x:auto;white-space:pre}
+.small-btn{min-height:44px;font-size:15.5px;padding:0 var(--space-3)}
+/* checks */
+.checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));column-gap:var(--space-5);counter-reset:ck}
+.checks li{display:grid;grid-template-columns:2.6em minmax(0,1fr);padding:var(--space-3) 0;border-top:1px solid var(--rule);counter-increment:ck}
+.checks li::before{content:counter(ck,decimal-leading-zero);font:400 13px/28px var(--font-mono);color:var(--ink-2)}
+.checks p{margin:2px 0 0;font-size:16px;line-height:25px;color:var(--ink-2)}
+/* schedule */
+.schedule{margin:0;padding:0;list-style:none}
+.schedule li{display:grid;grid-template-columns:12em minmax(0,1fr);gap:var(--space-4);padding:var(--space-3) 0;border-top:1px solid var(--rule)}
+.schedule li:last-child{border-bottom:1px solid var(--rule)}
+.schedule .when{font:400 13px/28px var(--font-mono);color:var(--ink-2)}
+.schedule p{margin:2px 0 0;font-size:16px;line-height:25px;color:var(--ink-2)}
+@media(max-width:600px){.schedule li{grid-template-columns:minmax(0,1fr);gap:0}}
+/* form */
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-4) var(--space-4);border-top:1px solid var(--rule-strong);padding-top:var(--space-4)}
+@media(max-width:640px){form{grid-template-columns:minmax(0,1fr)}}
+.f{display:flex;flex-direction:column;gap:var(--space-2)}
+.wide{grid-column:1/-1}
+label,legend{font-size:15.5px;line-height:22px;font-weight:600}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0;margin-bottom:var(--space-2)}
+.hint{font-weight:400;color:var(--ink-2)}
+input[type=text],input[type=email],input[type=url],select,textarea{font:400 17px/1.4 var(--font-serif);color:var(--ink);background:var(--paper);border:1px solid var(--rule-strong);border-radius:var(--radius-1);padding:10px 12px;min-height:46px;width:100%}
+textarea{min-height:100px;resize:vertical}
+.opts{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4)}
+.opts label{display:flex;align-items:center;gap:var(--space-2);font-weight:400;min-height:44px;cursor:pointer}
+.opts input{accent-color:var(--ink);width:20px;height:20px;margin:0}
+.sendrow{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.err{color:var(--pencil);font-size:16px}
+#out{grid-column:1/-1;display:none;border:1px solid var(--rule-strong);background:var(--paper-2);padding:var(--space-4)}
+#out.on{display:block}
+#out pre{white-space:pre-wrap;margin:var(--space-3) 0;max-height:280px;overflow:auto;background:var(--paper)}
+/* note from the author */
+.note p{font-size:18px}
+.did{list-style:none;margin:var(--space-3) 0 var(--space-4);padding:0;max-width:var(--measure)}
+.did li{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:var(--space-3);padding:var(--space-2) 0;border-top:1px solid var(--rule);font-size:16px;line-height:25px}
+.did li:last-child{border-bottom:1px solid var(--rule)}
+.did .fig{color:var(--ink);padding-top:1px}
+.sig{font-style:italic}
+/* answers */
+.qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:var(--space-2) var(--space-5);padding:var(--space-4) 0;border-top:1px solid var(--rule)}
+.qa:last-child{border-bottom:1px solid var(--rule)}
+.qa p{margin:0;color:var(--ink-2)}
+@media(max-width:760px){.qa{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--rule);padding-block:var(--space-4);font-size:15.5px;color:var(--ink-2)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="sr skip" href="#main">Skip to content</a>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#top">Billing Leak Audit<b aria-hidden="true">✓</b></a>
+    <nav aria-label="Main">
+      <a href="#plans">Prices</a><a class="opt" href="#diy">Run it yourself</a><a class="opt" href="#checks">What it checks</a><a class="opt" href="#faq">Questions</a><a href="#start">Request an audit</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero wrap">
+  <div class="sheet">
+    <div>
+      <span class="label">B2B SaaS on Stripe · written, async, no calls</span>
+      <h1>Find out what your CRM sold that Stripe never billed</h1>
+      <p class="lead">I reconcile every closed-won deal against your Stripe customers, subscriptions and invoices, and hand you a work list <span class="mark">ranked by monthly dollar impact</span>. A five-minute form, your exports, a written report. No calls, no meetings.</p>
+      <div class="act">
+        <a class="btn" href="#start">Request an audit</a>
+        <a href="#diy">or run the script yourself, free</a>
+      </div>
+    </div>
+    <dl class="margin">
+      <dt>Price</dt><dd>Free to run yourself; paid help from <span class="fig">$400</span></dd>
+      <dt>Access</dt><dd>Read-only. I never get write access to Stripe</dd>
+      <dt>Reply</dt><dd>In writing, within 1 business day</dd>
+    </dl>
+  </div>
+
+  <div class="sheet" style="margin-top:var(--space-5)">
+    <table class="ledger" id="report">
+      <caption>Sample run on synthetic data with seeded problems, not a client's numbers. 14 exceptions found in 30 deals, 31 subscriptions and 70 invoices; three of them (cadence, trial, start date) carry no direct dollar amount and are left out of this table.</caption>
+      <thead><tr><th scope="col">report.md · exceptions by check</th><th scope="col" class="num">$ / month</th></tr></thead>
+      <tbody id="rows"></tbody>
+      <tfoot><tr><td>Total leak found</td><td class="num" id="tot">$18,156</td></tr></tfoot>
+    </table>
+    <div class="margin">
+      <p>This is what the top of the report looks like. Every line below it has the account, the evidence from both systems and the dollars per month.</p>
+      <p>The red line is each check's share of the largest one, so your team starts where the money is.</p>
+    </div>
+  </div>
+</div>
+
+<section id="plans">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§1 Prices</span><h2>Start free. Every paid step has a fixed price</h2><p>Every step is done in writing. You can stop at any of them.</p></div>
+    <div>
+      <table class="ledger prices">
+        <thead><tr><th scope="col">Step</th><th scope="col">Price</th><th scope="col">What you get</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+        <tbody id="ladder"></tbody>
+      </table>
+      <div class="margin" style="margin-top:var(--space-4)"><p>The quick check price is credited in full if you upgrade to the full audit within 30 days. Prices are in US dollars and fixed per step, not hourly.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="diy">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§2 Run it yourself</span><h2>Your data never leaves your machine</h2><p>The audit script is open source. Run it on your own exports, look at the result, and decide whether you need help.</p></div>
+    <div class="sheet">
+      <div>
+        <pre id="code" tabindex="0" role="region" aria-label="Commands">git clone https://github.com/korotycheugen-ui/billing-audit-kit
+cd billing-audit-kit
+python3 generate_sample.py   # try it on sample data first
+python3 audit.py             # → reports/report.md
+
+# your own data: put crm_deals.csv and Stripe exports
+# in my_data/, same columns as data/*.csv
+python3 audit.py my_data my_reports</pre>
+        <p style="margin-top:var(--space-3)"><button class="btn quiet small-btn" id="copy" type="button">Copy commands</button> <span class="hint" id="copied" aria-live="polite"></span></p>
+      </div>
+      <div class="margin">
+        <p>Python 3, standard library only, no installs.</p>
+        <p>Works on CSV exports. Its Stripe API reader accepts test-mode keys only; live keys are refused, so for real data use the CSV exports.</p>
+        <p>Want a second opinion? Send only the summary table from the top of the report. It has check names, counts and dollars, no customer names. I'll reply with what I'd fix first, free.</p>
+        <p><a href="https://github.com/korotycheugen-ui/billing-audit-kit">The repository on GitHub</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="checks">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§3 What it checks</span><h2>Eleven checks, each one tied to money</h2><p>Every exception comes with the account, the evidence and the dollars per month, so your team fixes the biggest leak first.</p></div>
+    <ol class="checks" id="checklist"></ol>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§4 How it runs without a call</span><h2>About an hour of your team's time, all of it in writing</h2></div>
+    <ol class="schedule" id="steps"></ol>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§5 Request</span><h2>Request an audit</h2><p>Seven short questions and one optional note. I reply in writing within one business day: whether the audit fits your setup, what it will cover, and a payment link if it does.</p></div>
+    <div class="sheet">
+      <form id="req" novalidate>
+        <div class="f"><label for="site">Company website</label><input id="site" name="site" type="url" placeholder="https://" autocomplete="url"></div>
+        <div class="f"><label for="mail">Work email</label><input id="mail" name="mail" type="email" autocomplete="email" required aria-describedby="err"></div>
+        <div class="f"><label for="crm">CRM</label><select id="crm" name="crm"><option>Salesforce</option><option>HubSpot</option><option>Pipedrive</option><option>Other</option><option>Spreadsheet, no CRM</option></select></div>
+        <div class="f"><label for="subs">Active Stripe subscriptions</label><select id="subs" name="subs"><option>Under 100</option><option>100–500</option><option>500–2,000</option><option>Over 2,000</option></select></div>
+        <fieldset class="f wide"><legend>How are Stripe customers linked to CRM deals?</legend>
+          <div class="opts">
+            <label><input type="radio" name="link" id="lk1" value="Deal ID in customer metadata">Deal ID in metadata</label>
+            <label><input type="radio" name="link" id="lk2" value="Same billing email">Same billing email</label>
+            <label><input type="radio" name="link" id="lk3" value="Not sure" checked>Not sure</label>
+          </div></fieldset>
+        <fieldset class="f wide"><legend>Billing model <span class="hint">(all that apply)</span></legend>
+          <div class="opts">
+            <label><input type="checkbox" id="m1" value="Per seat">Per seat</label>
+            <label><input type="checkbox" id="m2" value="Flat plans">Flat plans</label>
+            <label><input type="checkbox" id="m3" value="Usage-based">Usage-based</label>
+            <label><input type="checkbox" id="m4" value="Annual prepaid">Annual prepaid</label>
+          </div></fieldset>
+        <fieldset class="f wide"><legend>What are you interested in?</legend>
+          <div class="opts">
+            <label><input type="radio" name="plan" id="p1" value="Quick check ($400)" checked>Quick check</label>
+            <label><input type="radio" name="plan" id="p2" value="Full audit ($1,500)">Full audit</label>
+            <label><input type="radio" name="plan" id="p3" value="Monthly monitoring ($300/mo)">Monitoring</label>
+            <label><input type="radio" name="plan" id="p4" value="Not sure yet">Not sure yet</label>
+          </div></fieldset>
+        <div class="f wide"><label for="why">What made you look at this? <span class="hint">(optional)</span></label><textarea id="why" name="why" placeholder="e.g. a customer said they were still being charged after cancelling"></textarea></div>
+        <div class="sendrow"><button class="btn" type="submit" id="send">Send request</button><span class="err" id="err" aria-live="polite"></span></div>
+        <div id="out" role="status" aria-live="polite"></div>
+      </form>
+      <div class="margin">
+        <p>No data needed at this step.</p>
+        <p>If it isn't a fit, I'll say so and why.</p>
+        <p>NDA available before you send any exports.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="note">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§6 Who does the work</span><h2>A note from me</h2></div>
+    <div class="sheet">
+      <div>
+        <p>I'm Yevhenii Korotych, a payments and treasury product manager. Since 2017 I've worked on payments and treasury at fintech and IT companies: PSP integrations, subscription payments on Stripe (retries, refunds, chargebacks, reserves) and reconciliation.</p>
+        <p>A few results from that work:</p>
+        <ul class="did" id="stats"></ul>
+        <p>The audit tool is my own, built with Claude Code. In the full audit every exception is reviewed by me before it reaches your report.</p>
+        <p class="sig">— Yevhenii Korotych</p>
+        <p class="muted">P.S. The script is open source, so you can read exactly what it does before you send me anything.</p>
+      </div>
+      <div class="margin"><p><a href="https://github.com/korotycheugen-ui/billing-audit-kit">The tool on GitHub</a></p><p><a href="https://www.linkedin.com/in/yevheniikorotych">LinkedIn</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">§7 Questions</span><h2>Answers before you ask</h2></div>
+    <div id="faqs"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap"><span>Billing Leak Audit · Yevhenii Korotych</span><span>Independent service, not affiliated with Stripe. Page updated 18 December 2026.</span></div>
+</footer>
+
+<script>
+{
+/* Fill these in when ready. Empty values fall back to the LinkedIn profile. */
+const CFG={
+  form:"https://formspree.io/f/xgaylyje", // Formspree form "Billing Leak Audit", emails go to CFG.email
+  email:"korotych.eugen@gmail.com", // business email, shown as a fallback
+  pay:{quick:"",full:"",monitor:""}, // Stripe Payment Links, used later in replies
+  linkedin:"https://www.linkedin.com/in/yevheniikorotych"
+};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const rep=[["Seats mismatch",5940],["Churned, still billing",3366],["Duplicate customer",2640],["Orphaned invoices",2628],["Price mismatch",1800],["Not provisioned",1419],["Ghost subscription",330],["Discount mismatch",33]];
+const max=rep[0][1], tot=rep.reduce((a,r)=>a+r[1],0), fmt=n=>"$"+n.toLocaleString("en-US");
+$("rows").innerHTML=rep.map((r,i)=>`<tr${i?"":' class="top1"'}><td><span class="x" aria-hidden="true">✗</span>${r[0]}<span class="stroke" style="width:${(r[1]/max*100).toFixed(1)}%" aria-hidden="true"></span></td><td class="num">${fmt(r[1])}</td></tr>`).join("");
+$("tot").textContent=fmt(tot);
+
+const plans=[
+ {n:"Run it yourself",p:"Free",s:"",who:"For teams with someone who can run a Python script",b:["Open-source script on your own machine","Your data never leaves your company","Free written second opinion on your summary table"],cta:["Get the script","#diy"]},
+ {n:"Quick check",p:"$400",s:"one-time",who:"For a first look without sharing access",b:["I run all 11 checks on your CSV exports","Top 10 exceptions written up with $ impact","Written report in 3 business days"],cta:["Request a quick check","#start"],k:"p1"},
+ {n:"Full audit",p:"$1,500",s:"one-time",who:"For a complete, reviewed list your team can work from",b:["Every exception reviewed by hand","Fix notes for each exception type","Recorded video walkthrough of the report","Written Q&A for 14 days","Written report in 10 business days"],cta:["Request a full audit","#start"],k:"p2"},
+ {n:"Monthly monitoring",p:"$300",s:"per month",who:"After an audit, to catch new leaks early",b:["Same checks on fresh exports each month","Only new exceptions, ranked by $","Cancel any month"],cta:["Ask about monitoring","#start"],k:"p3"}
+];
+$("ladder").innerHTML=plans.map(p=>`<tr><td class="step"><h3>${p.n}</h3><p>${p.who}</p></td><td data-label="Price"><div class="price">${p.p}${p.s?`<small>${p.s}</small>`:""}</div></td><td data-label="What you get"><ul>${p.b.map(x=>`<li>${x}</li>`).join("")}</ul></td><td class="go"><a href="${p.cta[1]}"${p.k?` data-plan="${p.k}"`:""}>${p.cta[0]}</a></td></tr>`).join("");
+
+const checks=[
+["Deal signed, never billed","Closed-won in the CRM, no active subscription in Stripe. Lost revenue and an awkward first invoice."],
+["Contract ended, card still charged","The subscription outlived the contract. Refunds and chargebacks follow."],
+["Billing with no deal behind it","Test accounts, forgotten pilots, subscriptions nobody owns."],
+["Seats differ from the order form","The upsell was signed but never applied in Stripe."],
+["Unit price differs from the contract","Often a pre-migration price that was never updated."],
+["Coupon differs from the agreed discount","25% off in Stripe when the contract says 15%."],
+["Wrong billing cadence","Annual contract billed monthly, or the other way round."],
+["Trial the contract didn't give","Free days that nobody agreed to."],
+["Billing starts on the wrong date","Days of service given away, or billed early."],
+["One company, several Stripe customers","Same billing email twice, double billing risk."],
+["Open invoices on dead subscriptions","Money your AR report counts that will never arrive."]
+];
+document.querySelectorAll("[data-plan]").forEach(a=>a.addEventListener("click",()=>{$(a.dataset.plan).checked=true}));
+$("checklist").innerHTML=checks.map(c=>`<li><div><h3>${c[0]}</h3><p>${c[1]}</p></div></li>`).join("");
+
+const steps=[
+["5 minutes","Send the form","Seven questions about your CRM and billing, plus an optional note. No data yet."],
+["Within 1 business day","Written reply","Whether it fits, what it covers, a payment link and a short export guide with screenshots."],
+["About an hour","Your exports","A CRM CSV plus Stripe CSV exports. NDA first if you need it."],
+["3 or 10 business days","Report","Report and CSV by email. Full audit adds a recorded walkthrough and 14 days of written Q&A."]
+];
+$("steps").innerHTML=steps.map(s=>`<li><span class="when">${s[0]}</span><div><h3>${s[1]}</h3><p>${s[2]}</p></div></li>`).join("");
+
+const stats=[["$159K","released from a PSP rolling reserve after reconciliation showed it no longer matched volumes (Qollabe)"],["€47K","recovered after a corporate card fraud, plus the controls that closed the gap (Qollabe)"],["8% → 5.5%","processing fee renegotiated, about $25K a year saved on ~$1M volume (Qollabe)"],["20+","payment providers worked with since 2017, including Stripe, PayPal, Adyen and Checkout.com"]];
+$("stats").innerHTML=stats.map(s=>`<li><span class="fig">${s[0]}</span><span>${s[1]}</span></li>`).join("");
+
+const faqs=[
+["Can we get on a call?","The service is built to run in writing, which keeps the price low and the turnaround fast. Every question gets a written answer within one business day. If your procurement process requires a call, mention it in the form."],
+["What do you need from us?","A CSV of closed-won deals from your CRM, and Stripe customers, subscriptions and invoices as CSV exports. Customers should be linkable to deals, for example by a deal ID in customer metadata or a shared billing email. The export guide covers each step."],
+["Which billing models does it cover?","Seat-based and flat subscriptions on Stripe Billing today. Usage-based and committed-spend contracts need extra checks; tick them in the form and I'll tell you honestly whether the audit fits."],
+["What if it finds nothing?","Then you have written evidence that billing matches what was sold, which auditors and investors ask for anyway. You can also run the free version first and only pay if it shows something."],
+["Do you change anything in Stripe?","No. I never get write access. You get the list, the evidence and fix notes; your team makes the changes."],
+["Who sees our data?","Only me. NDA on request before any data, files deleted after delivery, deletion confirmed in writing. With the free version your data never leaves your machine."]
+];
+$("faqs").innerHTML=faqs.map(f=>`<div class="qa"><h3>${f[0]}</h3><p>${f[1]}</p></div>`).join("");
+
+$("copy").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("code").textContent);$("copied").textContent="Copied"}
+  catch(e){$("copied").textContent="Select the text above and copy it"}
+});
+
+const form=$("req");
+form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  $("err").textContent="";
+  const mail=$("mail").value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){$("err").textContent="Please enter a work email so I can reply.";$("mail").setAttribute("aria-invalid","true");$("mail").focus();return}
+  $("mail").removeAttribute("aria-invalid");
+  const pick=n=>form.querySelector(`input[name=${n}]:checked`)?.value||"";
+  const models=["m1","m2","m3","m4"].filter(i=>$(i).checked).map(i=>$(i).value).join(", ")||"Not specified";
+  const data={website:$("site").value.trim(),email:mail,crm:$("crm").value,subscriptions:$("subs").value,link:pick("link"),billing_model:models,interest:pick("plan"),note:$("why").value.trim()};
+  const text=`Billing Leak Audit request\n\nWebsite: ${data.website||"-"}\nEmail: ${data.email}\nCRM: ${data.crm}\nActive subscriptions: ${data.subscriptions}\nCustomer ↔ deal link: ${data.link}\nBilling model: ${data.billing_model}\nInterested in: ${data.interest}\nNote: ${data.note||"-"}`;
+  const out=$("out");let failed=false;
+  if(CFG.form){
+    try{
+      const r=await fetch(CFG.form,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...data,_subject:"Billing Leak Audit request"})});
+      if(!r.ok){failed=true;throw new Error(r.status)}
+      out.innerHTML=`<h3>Request received</h3><p>I'll reply to ${esc(mail)} within one business day.</p>`;
+      out.classList.add("on");form.reset();return;
+    }catch(err){ /* blocked (e.g. inside a claude.ai artifact) or offline: plain manual send; HTTP errors set failed above */ }
+  }
+  const mailto=CFG.email?`mailto:${CFG.email}?subject=${encodeURIComponent("Billing Leak Audit request")}&body=${encodeURIComponent(text)}`:"";
+  out.innerHTML=`${failed?'<p class="err">Sending didn\'t go through, so please send it manually.</p>':""}<h3 tabindex="-1">One last step: send it</h3><p>Copy your request and send it ${CFG.email?`to <b>${esc(CFG.email)}</b>`:"as a LinkedIn message"}. I reply within one business day.</p><pre id="reqtext" tabindex="0" role="region" aria-label="Your request">${esc(text)}</pre><div class="act" style="margin-top:0"><button class="btn" type="button" id="copyreq">Copy request</button>${mailto?`<a href="${esc(mailto)}">Open email</a>`:""}<a href="${esc(CFG.linkedin)}">Open LinkedIn</a></div><p class="hint" id="reqcopied" aria-live="polite"></p>`;
+  out.classList.add("on");$("send").classList.add("quiet");out.querySelector("h3").focus();
+  $("copyreq").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(text);$("reqcopied").textContent="Copied"}catch(e){$("reqcopied").textContent="Select the text above and copy it"}});
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
